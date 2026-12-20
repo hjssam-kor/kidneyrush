@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>콩팥 러시</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Do+Hyeon&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 8비트 오락실 미니게임, 시끄럽고 빠르게
+   IDEA: 콩팥 = 픽셀 공장. 물질 캐릭터가 컨베이어벨트로 내려오고 양쪽 투입구로 분류
+   PICTURE: 화면 전체가 80x120 도트 한 장, 단계마다 공장 조명색이 바뀜
+   COLOUR and TYPE: 공장 회색 벽 + 경고 노랑, 여과 파랑 / 재흡수 초록 / 분비 빨강 / Press Start 2P + Do Hyeon
+   LAYOUT: 상단 점수판, 가운데 벨트와 투입구, 하단 큰 화살표 버튼 */
+:root{color-scheme:dark;--ink:#1a1423;--y:#ffe14d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:#0e0d14;color:#fff;font-family:'Do Hyeon',system-ui,sans-serif;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;display:flex;align-items:center;justify-content:center}
+#app{position:relative;height:min(100dvh,150vw);aspect-ratio:2/3;max-width:100vw}
+#scene{width:100%;height:100%;display:block}
+#app.shake{animation:sh .25s}
+@keyframes sh{25%{transform:translateX(-2%)}75%{transform:translateX(2%)}}
+.px{background:#22202c;border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink)}
+#tip{position:absolute;left:6%;right:6%;bottom:22%;padding:10px 12px;text-align:center;font-size:clamp(15px,4.4vw,20px);background:#d93a3a;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);opacity:0;transition:opacity .15s;pointer-events:none;z-index:6}
+#tip.on{opacity:1}
+#lock{position:absolute;left:7%;right:7%;top:24%;z-index:8;padding:14px 12px 12px;text-align:center;display:none;background:#f4f1e8;color:var(--ink)}
+#lock.on{display:block;animation:pop .2s steps(3)}
+@keyframes pop{from{transform:scale(.6)}}
+#lock h3{margin:0;font-weight:400;font-size:clamp(28px,8vw,38px);line-height:1.1}
+#lock p{margin:2px 0 10px;font-size:15px;color:#5a5566}
+#lock .lr{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:clamp(16px,4.6vw,20px)}
+#lock .lr div{padding:9px 4px;color:#fff;border:3px solid var(--ink)}
+#lkL{background:#2f7de1}#lkR{background:#d93a3a}
+#lock .wait{height:10px;border:2px solid var(--ink);margin-top:10px;background:#fff}
+#lock .wait i{display:block;height:100%;background:#ffcc00;width:100%}
+#banner{position:absolute;left:0;right:0;top:20%;text-align:center;font-family:'Press Start 2P',monospace;font-size:clamp(16px,5vw,24px);color:var(--y);text-shadow:3px 3px 0 var(--ink);opacity:0;pointer-events:none;z-index:7}
+#banner.on{opacity:1;animation:blink .3s steps(2) 3}
+@keyframes blink{50%{opacity:0}}
+.scr{position:absolute;inset:0;z-index:10;background:#14121cf2;display:flex;flex-direction:column;align-items:center;padding:6% 6%;overflow-y:auto;text-align:center}
+.scr[hidden]{display:none}
+.scr h1{margin:4px 0 0;font-weight:400;font-size:clamp(40px,12vw,58px);line-height:1;color:var(--y);text-shadow:4px 4px 0 #d93a3a}
+.sub{font-family:'Press Start 2P',monospace;font-size:clamp(8px,2.4vw,11px);color:#5fd0ff;margin:8px 0 10px}
+.row{display:flex;gap:4px;justify-content:center;margin:4px 0}
+.row svg{width:clamp(30px,9vw,44px);height:auto}
+.how{display:grid;gap:8px;width:100%;text-align:left;margin:10px 0 14px}
+.how div{padding:8px 10px;font-size:clamp(14px,4vw,17px);line-height:1.35}
+.how b{font-weight:400;color:var(--y)}
+.go{font-family:'Press Start 2P',monospace;font-size:clamp(14px,4.4vw,18px);background:#ffcc00;color:var(--ink);border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);padding:14px 26px;min-height:52px;cursor:pointer}
+.go:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--ink)}
+.go:focus-visible{outline:3px solid #5fd0ff;outline-offset:3px}
+.big{font-family:'Press Start 2P',monospace;font-size:clamp(26px,9vw,40px);color:#fff;margin:12px 0}
+.stats{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;font-size:16px}
+.stats div{padding:5px 10px}
+.scr h2{font-weight:400;font-size:20px;margin:16px 0 8px;color:var(--y)}
+.wrong{width:100%;text-align:left;font-size:15px;display:grid;gap:6px}
+.wrong div{padding:7px 10px;background:#3a1a22}
+.best{font-size:18px;color:#9fe0ff;margin:18px 0 14px}
+.best b{font-weight:400;color:var(--y)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<svg id="scene" viewBox="0 0 80 120" shape-rendering="crispEdges">
+  <defs><clipPath id="beltClip"><rect x="28" y="17" width="24" height="78"/></clipPath></defs>
+  <g id="bg"></g>
+  <g clip-path="url(#beltClip)"><g id="slats"></g></g>
+  <g id="hi"></g>
+  <g id="q"></g>
+  <g id="lamps"></g>
+  <rect id="tint" x="0" y="16" width="80" height="79" fill="#2f7de1" opacity=".14" pointer-events="none"/>
+  <text id="hl" x="14" y="55" text-anchor="middle" font-family="'Do Hyeon'" font-size="4.6" fill="#fff">여과 O</text>
+  <text id="hr" x="66" y="55" text-anchor="middle" font-family="'Do Hyeon'" font-size="4.6" fill="#fff">여과 X</text>
+  <text id="nm" x="40" y="94" text-anchor="middle" font-family="'Do Hyeon'" font-size="5" fill="#ffe14d"></text>
+  <text x="3" y="6" font-family="'Press Start 2P'" font-size="3.4" fill="#ffe14d">SCORE</text>
+  <text id="sc" x="3" y="12" font-family="'Press Start 2P'" font-size="4.6" fill="#fff">00000</text>
+  <text id="st" x="58.5" y="6.9" text-anchor="middle" font-family="'Do Hyeon'" font-size="5" fill="#5fd0ff">여과 공정</text>
+  <rect id="tb" x="41" y="10" width="35" height="2" fill="#3cff6e"/>
+  <rect id="fb" x="41" y="13" width="0" height="1" fill="#ff9f1c"/>
+  <text id="cb" x="65" y="22.5" text-anchor="middle" font-family="'Press Start 2P'" font-size="2.6" fill="#ffe14d"></text>
+  <g id="fly"></g>
+  <g id="bL" style="cursor:pointer"></g>
+  <g id="bR" style="cursor:pointer"></g>
+</svg>
+<div id="tip"></div>
+<div id="banner"></div>
+<div id="lock" class="px"><h3 id="lkT"></h3><p id="lkW"></p><div class="lr"><div id="lkL"></div><div id="lkR"></div></div><div class="wait"><i id="lkBar"></i></div></div>
+
+<section class="scr" id="start">
+  <h1>콩팥 러시</h1>
+  <div class="sub">PIXEL KIDNEY FACTORY</div>
+  <div class="row" id="cast"></div>
+  <div class="how">
+    <div class="px"><b>① 여과 공정</b> · 토리에서 보먼주머니로 나갈 수 있으면 ←, 못 나가면 →</div>
+    <div class="px"><b>② 재흡수 공정</b> · 99% 재흡수되면 ←, 100% 재흡수되면 →</div>
+    <div class="px"><b>③ 분비 FEVER</b> · 재흡수까지 끝나면 노폐물이 쏟아져요. 아무 버튼이나 연타해서 세뇨관으로!</div>
+    <div class="px">여과 20개 → 재흡수 20개 → 피버 → 다시 여과… 순서로 반복돼요. 맞히면 시간 +, 틀리면 시간 −, 돌수록 빨라져요. 키보드 ← → 도 돼요.</div>
+  </div>
+  <button class="go" id="goBtn">START</button>
+</section>
+
+<section class="scr" id="over" hidden>
+  <h1>GAME OVER</h1>
+  <div class="big" id="fScore">0</div>
+  <div class="stats" id="fStats"></div>
+  <h2 id="wTitle">다시 보기: 틀린 물질</h2>
+  <div class="wrong" id="wList"></div>
+  <div class="best" id="best"></div>
+  <button class="go" id="again">RETRY</button>
+</section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const K={k:'#1a1423',w:'#ffffff',p:'#ff7aa8'};
+const SP={
+'물':{c:{a:'#3fa7ff',b:'#1f6fd1',c:'#a8dcff'},g:['......kk......','.....kcak.....','.....kcak.....','....kcaaak....','...kcaaaaak...','..kcaaaaaaak..','..kcwaaaaaak..','.kcwaaaaaaabk.','.kcakaaakaabk.','.kaakaaakaabk.','.kaapaaaaapbk.','..kaaakkaabk..','...kbbbbbbk...','....kkkkkk....']},
+'포도당':{c:{a:'#ffc531',b:'#d98e00',c:'#ffe58a'},g:['....kkkkkk....','...kccccccak..','..kccaaaaaabk.','.kccaaaaaaabbk','.kcaaaaaaaaabk','kcaakaaaakaabk','kcaakaaaakaabk','kcaaaaaaaaaabk','kcapaakkaapabk','.kaaaaaaaaabk.','.kbaaaaaaabbk.','..kbbbbbbbbk..','...kkkkkkkk...']},
+'아미노산':{c:{a:'#52c27a',b:'#2f8a50',c:'#9be8b4'},g:['..............','...kkkkkk.....','..kccaaaak....','.kccaaaaaak.kk','.kcaaaaaaaakck','.kcakaaakaakbk','.kaakaaakaabk.','.kapaaaaapabk.','.kaaakkkaaabk.','.kbaaaaaaabbk.','..kbbbbbbbk...','...kkkkkkk....']},
+'요소':{c:{a:'#e7c65b',b:'#a88a2a',c:'#fff0a8'},g:['......kk......','.....kcak.....','....kccaak....','....kcaaak....','...kcaaaaak...','...kaaaaaaak..','..kcakaakaabk.','..kaakaakaabk.','.kcapakkapaabk','.kaaaaaaaaaabk','kbbbbbbbbbbbbk','kkkkkkkkkkkkkk']},
+'무기염류':{c:{a:'#e4ecf2',b:'#9fb0bf',c:'#ffffff'},g:['..............','...kkkkkkkk...','..kcccccccak..','.kccccccccabk.','.kkkkkkkkkkbk.','.kaaaaaaaakbk.','.kakaaaakakbk.','.kakaaaakakbk.','.kapaaaaapkbk.','.kaaaakkaakbk.','.kaaaaaaaakk..','.kkkkkkkkkk...']},
+'단백질':{c:{a:'#ff8fab',b:'#d1557a',c:'#ffc8d6'},g:['.kkk......kkk.','kcaak....kcaak','kaabk.kk.kaabk','.kbkkkcakkkbk.','..kkaaaaaakk..','.kcaaaaaaaaak.','kcaakaaaakaabk','kaaakaaaakaabk','kapaaaaaaaapbk','kaaaakkkkaaabk','.kbaaaaaaaabk.','..kbbbbbbbbk..','...kkkkkkkk...']},
+'적혈구':{c:{a:'#e63946',b:'#9d0b1c',c:'#ff8a8a',d:'#c1121f'},g:['...kkkkkkkk...','..kcccaaaaak..','.kccaaaaaaabk.','kcaaddddddaabk','kcadkddddkdabk','kaadkddddkdabk','kaadpddddpdabk','kaadddkkdddabk','kaaaddddddaabk','.kaaaaaaaaabk.','..kbbbbbbbbk..','...kkkkkkkk...']},
+'백혈구':{c:{a:'#c9b8ff',b:'#8f76d9',c:'#efe8ff',n:'#6a4fc2'},g:['..kk.kkkk.kk..','.kcckcccakaak.','kccaannnnaaabk','kcannnaannnabk','kcaannnnnnaabk','kaaakaaaakaabk','kaaakaaaakaabk','kapaaaaaaaapbk','kaaaaakkaaaabk','.kbaaaaaaaabk.','..kbbkbbkbbk..','...kk.kk.kk...']},
+'혈소판':{c:{a:'#f4a261',b:'#c2702e',c:'#ffd0a6'},g:['..............','..........kkk.','.........kcak.','..kkkk...kabk.','.kccaak...kk..','kcaaaaakk.....','kcakaakaak....','kaakaakaabk...','kapaaaaapbk...','.kaakkaabk....','..kbbbbbk.....','...kkkkk......']},
+'노폐물':{c:{a:'#5b1e8c',b:'#34105a',c:'#8a4fc0',g:'#8bd16a'},g:['...g...g...g..','..g...g...g...','...g...g...g..','.....kkkk.....','...kkcaaakk...','..kccaaaaaak..','.kcaakkaakkabk','.kaaakaaaakabk','kcaaaaaaaaaabk','kaapaakkkapabk','kaaaaaaaaaaabk','.kbbbbbbbbbbk.','..kkkkkkkkkk..']}
+};
+const SC={};
+function spr(n,x,y,s){const d=SP[n];let o='';d.g.forEach((r,j)=>{for(let i=0;i<14;i++){const ch=r[i];if(!ch||ch==='.')continue;const col=d.c[ch]||K[ch];if(!col)continue;o+=`<rect x="${(x+i*s).toFixed(2)}" y="${(y+j*s).toFixed(2)}" width="${(s+.03).toFixed(2)}" height="${(s+.03).toFixed(2)}" fill="${col}"/>`}});return o}
+const R=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+
+const PH={
+ F:{st:'여과 공정',where:'토리 → 보먼주머니',L:'여과 O',R:'여과 X',LL:'여과 됨',RR:'여과 안 됨',tint:'#2f7de1',lamp:'#5fd0ff',items:[
+  ['물','L','물은 크기가 작아 여과돼요'],['포도당','L','포도당은 크기가 작아 여과돼요'],['아미노산','L','아미노산은 크기가 작아 여과돼요'],
+  ['요소','L','요소(노폐물)는 크기가 작아 여과돼요'],['무기염류','L','무기염류는 크기가 작아 여과돼요'],
+  ['단백질','R','단백질은 크기가 커서 여과되지 않아요'],['적혈구','R','적혈구(혈구)는 커서 여과되지 않아요'],
+  ['백혈구','R','백혈구(혈구)는 커서 여과되지 않아요'],['혈소판','R','혈소판(혈구)은 커서 여과되지 않아요']]},
+ R:{st:'재흡수 공정',where:'세뇨관 → 모세혈관',L:'99%',R:'100%',LL:'99% 재흡수',RR:'100% 재흡수',tint:'#2fbf6a',lamp:'#3cff6e',items:[
+  ['물','L','물은 99% 재흡수돼요'],['무기염류','L','무기염류는 99% 재흡수돼요'],
+  ['포도당','R','포도당은 전부(100%) 재흡수돼요'],['아미노산','R','아미노산은 전부(100%) 재흡수돼요']]},
+ S:{st:'분비 FEVER',where:'모세혈관 → 세뇨관',L:'세뇨관',R:'세뇨관',tint:'#ff3b3b',lamp:'#ff3b3b',items:[['노폐물','*','']]}
+};
+
+/* static background */
+let s='';
+s+=R(0,0,80,120,'#3b3f4a');
+for(let y=16;y<96;y+=6){s+=R(0,y,80,1,'#30333c');const off=(y/6)%2?0:5;for(let x=off;x<80;x+=10)s+=R(x,y+1,1,5,'#30333c')}
+s+=R(2,18,4,78,'#3e8e5a')+R(2,18,1,78,'#5fbf7f')+R(5,18,1,78,'#2a6040')+R(1,30,6,2,'#2a6040')+R(1,72,6,2,'#2a6040');
+s+=R(74,18,4,78,'#8e5a3e')+R(74,18,1,78,'#bf7f5f')+R(77,18,1,78,'#60402a')+R(73,30,6,2,'#60402a')+R(73,80,6,2,'#60402a');
+s+=R(10,20,10,7,'#1a1423')+R(11,21,8,5,'#5fd0ff')+R(11,21,3,2,'#c8f0ff')+R(60,20,10,7,'#1a1423')+R(61,21,8,5,'#5fd0ff')+R(61,21,3,2,'#c8f0ff');
+s+=R(0,0,80,14,'#14121c')+R(0,14,80,2,'#1a1423');
+for(let x=0;x<80;x+=4)s+=R(x,14,2,2,'#ffcc00');
+s+=R(40,2,37,6,'#2a2733')+R(40,9,37,6,'#2a2733');
+s+=R(26,17,28,78,'#1f2229')+R(28,17,24,78,'#565c66');
+s+=R(26,17,2,78,'#14121c')+R(52,17,2,78,'#14121c');
+for(let y=20;y<95;y+=8)s+=R(25,y,1,2,'#8a909b')+R(54,y,1,2,'#8a909b');
+function hopper(x,c1,c2,c3){let o=R(x,44,20,4,'#1a1423')+R(x+1,45,18,2,c1);o+=R(x+1,48,18,10,c2)+R(x+1,48,18,1,c3)+R(x,48,1,10,'#1a1423')+R(x+19,48,1,10,'#1a1423');o+=R(x+3,58,14,4,c2)+R(x+2,58,1,4,'#1a1423')+R(x+17,58,1,4,'#1a1423')+R(x+6,62,8,6,'#14121c');o+=R(x+2,50,16,6,'#14121c');return o}
+s+=hopper(4,'#7fc4ff','#2f7de1','#5fa8ff')+hopper(56,'#ff9a9a','#d93a3a','#ff6b6b');
+s+=R(0,95,80,25,'#26282f');for(let x=0;x<80;x+=4)s+=R(x,96,2,1,'#1a1c22');
+$('bg').innerHTML=s;
+let sl='';for(let y=11;y<101;y+=6)sl+=R(28,y,24,1,'#41464f');$('slats').innerHTML=sl;
+$('hi').innerHTML=R(29,66,22,24,'#ffe14d')+R(30,67,20,22,'#565c66')+R(31,66,4,1,'#565c66')+R(45,66,4,1,'#565c66')+R(29,71,1,12,'#565c66')+R(50,71,1,12,'#565c66')+R(31,89,4,1,'#565c66')+R(45,89,4,1,'#565c66');
+function btn(x,c1,c2,c3,dir){let o=R(x,100,34,17,'#1a1423')+R(x+1,101,32,15,c1)+R(x+1,101,32,2,c2)+R(x+1,114,32,2,c3);const ax=x+17,ay=108;
+ if(dir<0)o+=R(ax-7,ay-1,3,3,'#fff')+R(ax-4,ay-4,3,9,'#fff')+R(ax-1,ay-1,9,3,'#fff')+R(ax-4,ay-4,1,1,c1)+R(ax-4,ay+4,1,1,c1);
+ else o+=R(ax+4,ay-1,3,3,'#fff')+R(ax+1,ay-4,3,9,'#fff')+R(ax-8,ay-1,9,3,'#fff')+R(ax+3,ay-4,1,1,c1)+R(ax+3,ay+4,1,1,c1);
+ return o+`<rect x="${x-2}" y="96" width="38" height="24" fill="transparent"/>`}
+$('bL').innerHTML=btn(4,'#2f7de1','#7fc4ff','#1a4f9a',-1);
+$('bR').innerHTML=btn(42,'#d93a3a','#ff9a9a','#8a1f1f',1);
+$('cast').innerHTML=['물','포도당','단백질','적혈구','백혈구','노폐물'].map(n=>`<svg viewBox="0 0 14 14" shape-rendering="crispEdges">${spr(n,0,0,1)}</svg>`).join('');
+
+/* game */
+const S={on:false,q:[],fly:[],off:0,blink:0,ph:'F',fever:0,gauge:0,time:100,score:0,combo:0,flash:0,lock:0};
+const cur=()=>S.fever>0?'S':S.ph;
+function pick(ph){const a=PH[ph].items;let it;do{it=a[Math.floor(Math.random()*a.length)]}while(S.q.length&&S.q[S.q.length-1]===it&&a.length>2&&Math.random()<.6);return it}
+function fill(){S.q=[];for(let i=0;i<5;i++)S.q.push(pick(cur()))}
+function render(){const q=S.q;let o='';if(q[3])o+=spr(q[3][0],33,19,1);if(q[2])o+=spr(q[2][0],33,35,1);if(q[1])o+=spr(q[1][0],33,51,1);if(q[0])o+=spr(q[0][0],30.2,67.6,1.4);$('q').innerHTML=o;$('nm').textContent=q[0]?q[0][0]:''}
+function setPhaseUI(){const p=PH[cur()];$('st').textContent=p.st;$('st').setAttribute('fill',p.lamp);$('hl').textContent=p.L;$('hr').textContent=p.R;$('tint').setAttribute('fill',p.tint)}
+function banner(t){const b=$('banner');b.textContent=t;b.classList.remove('on');void b.offsetWidth;b.classList.add('on');clearTimeout(S.bt);S.bt=setTimeout(()=>b.classList.remove('on'),1000)}
+function tip(t){const e=$('tip');e.textContent='✗ '+t;e.classList.add('on');clearTimeout(S.tt);S.tt=setTimeout(()=>e.classList.remove('on'),1500)}
+function lockShow(sec,title){const p=PH[S.ph];S.lock=S.lockMax=sec;$('lkT').textContent=title;$('lkW').textContent=p.where;$('lkL').textContent='← '+p.LL;$('lkR').textContent=p.RR+' →';$('lock').classList.add('on');$('bL').style.opacity=$('bR').style.opacity='.35'}
+function lockHide(){S.lock=0;$('lock').classList.remove('on');$('bL').style.opacity=$('bR').style.opacity='1'}
+function press(g){g.setAttribute('transform','translate(0 1)');setTimeout(()=>g.removeAttribute('transform'),90)}
+function answer(dir){
+ if(!S.on||S.lock>0||S.stun>0)return;press($(dir==='L'?'bL':'bR'));const it=S.q[0];
+ if(S.fever>0){S.fly.push({n:it[0],dir,t:0});S.score+=25;S.secreted++;S.q.shift();S.q.push(pick('S'));render();return}
+ S.total++;
+ if(it[1]===dir){S.fly.push({n:it[0],dir,t:0});S.ok++;S.combo++;S.maxC=Math.max(S.maxC,S.combo);S.score+=10+Math.min(S.combo,20);S.time=Math.min(100,S.time+3.5);S.cnt++;S.q.shift();
+  if(S.cnt>=20){S.cnt=0;S.lv++;
+   if(S.ph==='F'){S.ph='R';fill();setPhaseUI();render();lockShow(1.5,PH.R.st+' 시작!');return}
+   S.ph='F';S.fever=6;fill();setPhaseUI();banner('FEVER!!');render();return}
+  S.q.push(pick(S.ph));
+ }else{
+  S.combo=0;S.time-=10;S.flash=.25;
+  const k=S.ph+it[0];S.wrong[k]=S.wrong[k]||{n:0,t:it[2],ph:PH[S.ph].st,name:it[0]};S.wrong[k].n++;
+  tip(it[2]);const a=$('app');a.classList.remove('shake');void a.offsetWidth;a.classList.add('shake');
+  S.stun=.7;$('bL').style.opacity=$('bR').style.opacity='.35';
+ }
+ render();
+}
+function frame(dt){
+ S.off=(S.off+dt*(S.fever>0?90:35))%6;$('slats').setAttribute('transform',`translate(0 ${S.off.toFixed(2)})`);
+ let o='';S.fly=S.fly.filter(f=>(f.t+=dt/.3)<1);for(const f of S.fly){const t=f.t,tx=f.dir==='L'?7:59;const x=30.2+(tx-30.2)*t,y=67.6+(44-67.6)*t-Math.sin(Math.PI*t)*14,sz=1.4-t*.7;o+=spr(f.n,x,y,sz)}$('fly').innerHTML=o;
+ S.blink+=dt;const p=PH[cur()];const on=S.fever>0?(Math.floor(S.blink*6)%2===0):true;
+ const lc=S.fever>0?(on?'#ff3b3b':'#ffcc00'):p.lamp;
+ $('lamps').innerHTML=R(12,29,6,3,'#1a1423')+R(13,30,4,1,lc)+R(62,29,6,3,'#1a1423')+R(63,30,4,1,lc)+R(38,15,4,2,lc);
+ let op=S.fever>0?(on?.26:.1):(S.ph==='R'?.18:.14);if(S.flash>0){S.flash-=dt;$('tint').setAttribute('fill','#ff2020');op=.3}else $('tint').setAttribute('fill',p.tint);
+ $('tint').setAttribute('opacity',op);
+ $('sc').textContent=String(S.score).padStart(5,'0');
+ $('tb').setAttribute('width',(35*Math.max(0,S.time)/100).toFixed(2));$('tb').setAttribute('fill',S.time<25?'#ff4d4d':'#3cff6e');
+ $('fb').setAttribute('width',(35*(S.fever>0?S.fever/6:((S.ph==='R'?20:0)+S.cnt)/40)).toFixed(2));
+ $('cb').textContent=S.combo>=3?S.combo+' COMBO':'';
+}
+let raf=0,last=0;
+function loop(ts){const dt=Math.min(.1,(ts-last)/1000);last=ts;
+ if(S.on){
+  if(S.stun>0){S.stun-=dt;if(S.stun<=0&&!(S.lock>0))$('bL').style.opacity=$('bR').style.opacity='1'}
+  if(S.lock>0){S.lock-=dt;$('lkBar').style.width=Math.max(0,S.lock/S.lockMax*100)+'%';if(S.lock<=0)lockHide()}
+  else if(S.fever>0){S.fever-=dt;if(S.fever<=0){S.fever=0;fill();setPhaseUI();render();lockShow(1,'피버 끝! '+PH[S.ph].st)}}
+  else S.time-=dt*Math.min(4.5+S.lv*.7,S.score>=20000?13:11);
+  if(!S.sp&&S.score>=20000){S.sp=1;banner('SPEED UP!')}
+  if(S.time<=0){S.time=0;frame(dt);return end()}
+ }
+ frame(dt);raf=requestAnimationFrame(loop)}
+function start(){Object.assign(S,{on:true,score:0,time:100,gauge:0,fever:0,combo:0,maxC:0,ok:0,total:0,cnt:0,lv:0,ph:'F',wrong:{},secreted:0,q:[],fly:[],flash:0,lock:0,stun:0,sp:0});
+ fill();setPhaseUI();render();$('start').hidden=true;$('over').hidden=true;lockShow(3,'여과 공정 시작!');
+ cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(loop)}
+function end(){S.on=false;S.fever=0;lockHide();
+ $('fScore').textContent=String(S.score).padStart(5,'0');const acc=S.total?Math.round(S.ok/S.total*100):0;
+ $('fStats').innerHTML=`<div class="px">정답률 ${acc}%</div><div class="px">최대 콤보 ${S.maxC}</div><div class="px">분비한 노폐물 ${S.secreted}개</div>`;
+ const w=Object.values(S.wrong).sort((a,b)=>b.n-a.n);
+ $('wTitle').textContent=w.length?'다시 보기: 틀린 물질':'틀린 물질 없음! 완벽해요';
+ $('wList').innerHTML=w.map(x=>`<div>[${x.ph}] ${x.name} ×${x.n} — ${x.t}</div>`).join('');
+ let best=0;try{best=+localStorage.getItem('kidneyRushBest')||0}catch(err){}
+ const nb=S.score>best;if(nb){best=S.score;try{localStorage.setItem('kidneyRushBest',best)}catch(err){}}
+ $('best').innerHTML=nb?'<b>NEW BEST!</b> 내 최고 기록 갱신':'내 최고 기록 <b>'+String(best).padStart(5,'0')+'</b>';
+ $('over').hidden=false;$('over').scrollTop=0}
+$('bL').addEventListener('pointerdown',e=>{e.preventDefault();answer('L')});
+$('bR').addEventListener('pointerdown',e=>{e.preventDefault();answer('R')});
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a'){e.preventDefault();answer('L')}else if(e.key==='ArrowRight'||e.key==='d'){e.preventDefault();answer('R')}});
+$('goBtn').addEventListener('click',start);$('again').addEventListener('click',start);
+fill();setPhaseUI();render();last=performance.now();raf=requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
